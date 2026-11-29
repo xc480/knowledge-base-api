@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>知识库文档管理</title>
+  <style>
+    :root {
+      --bg: #f4f0e8;
+      --paper: #fffcf7;
+      --ink: #1c1917;
+      --muted: #78716c;
+      --line: #e7e0d4;
+      --accent: #0f766e;
+      --accent-hover: #0d5f59;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --chip: #ecfdf5;
+      --chip-text: #047857;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #efe6d4 0%, transparent 55%),
+        var(--bg);
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 20px 72px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-family: Georgia, "Songti SC", serif;
+      font-size: 2rem;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px rgba(28, 25, 23, 0.05);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: 2px solid #99f6e4;
+      border-color: var(--accent);
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font: inherit;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-ghost {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover { filter: brightness(0.97); }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      margin-top: 10px;
+      min-height: 1.2em;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .hint.error { color: var(--danger); }
+    .hint.ok { color: var(--accent); }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .preview {
+      color: var(--muted);
+      max-width: 360px;
+      line-height: 1.45;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--chip);
+      color: var(--chip-text);
+      font-size: 0.78rem;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .count { color: var(--muted); font-size: 0.85rem; }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 8px;
+    }
+
+    @media (max-width: 640px) {
+      .search-row { flex-direction: column; }
+      .preview { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>知识库文档</h1>
+      <p>搜索、新增与删除均通过 <code>fetch</code> 调用 FastAPI（后端已开启 CORS）。</p>
+    </header>
+
+    <section class="card">
+      <h2>搜索文档</h2>
+      <form id="search-form" class="search-row">
+        <input id="keyword" type="text" placeholder="输入关键词，匹配标题或正文" autocomplete="off" />
+        <button class="btn-primary" type="submit">搜索</button>
+        <button class="btn-ghost" type="button" id="reset-btn">全部</button>
+      </form>
+      <div class="hint" id="search-hint"></div>
+    </section>
+
+    <section class="card">
+      <h2>新增文档</h2>
+      <form id="create-form" class="form-grid">
+        <div>
+          <label for="title">标题</label>
+          <input id="title" type="text" required placeholder="例如：FastAPI 面试笔记" />
+        </div>
+        <div>
+          <label for="content">内容</label>
+          <textarea id="content" required placeholder="写下文档正文…"></textarea>
+        </div>
+        <div>
+          <button class="btn-primary" type="submit" id="create-btn">提交</button>
+        </div>
+      </form>
+      <div class="hint" id="create-hint"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">文档列表</h2>
+        <span class="count" id="doc-count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>标题</th>
+              <th>内容预览</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="doc-tbody"></tbody>
+        </table>
+      </div>
+      <div class="hint" id="list-hint"></div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+
+    const els = {
+      keyword: document.getElementById("keyword"),
+      searchForm: document.getElementById("search-form"),
+      resetBtn: document.getElementById("reset-btn"),
+      searchHint: document.getElementById("search-hint"),
+      createForm: document.getElementById("create-form"),
+      title: document.getElementById("title"),
+      content: document.getElementById("content"),
+      createBtn: document.getElementById("create-btn"),
+      createHint: document.getElementById("create-hint"),
+      tbody: document.getElementById("doc-tbody"),
+      count: document.getElementById("doc-count"),
+      listHint: document.getElementById("list-hint"),
+    };
+
+    function setHint(el, text, type) {
+      el.textContent = text || "";
+      el.className = "hint" + (type ? " " + type : "");
+    }
+
+    function preview(text, max = 72) {
+      const s = (text || "").replace(/\s+/g, " ").trim();
+      return s.length > max ? s.slice(0, max) + "…" : s;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function request(path, options = {}) {
+      const res = await fetch(API_BASE + path, {
+        ...options,
+        headers: {
+          Accept: "application/json",
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {}),
+        },
+      });
+
+      if (res.status === 204) return null;
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.message || data.detail || `请求失败（${res.status}）`;
+        throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      }
+      return data;
+    }
+
+    function renderDocs(docs) {
+      els.count.textContent = `共 ${docs.length} 条`;
+      if (!docs.length) {
+        els.tbody.innerHTML =
+          '<tr><td colspan="4" class="empty">暂无文档，先新增一条或换个关键词</td></tr>';
+        return;
+      }
+
+      els.tbody.innerHTML = docs
+        .map(
+          (d) => `
+        <tr>
+          <td><strong>${escapeHtml(d.title)}</strong></td>
+          <td class="preview">${escapeHtml(preview(d.content))}</td>
+          <td><span class="chip">${escapeHtml(d.status || "pending")}</span></td>
+          <td>
+            <button class="btn-danger" type="button" data-id="${d.id}">删除</button>
+          </td>
+        </tr>`
+        )
+        .join("");
+    }
+
+    async function loadAll() {
+      setHint(els.listHint, "加载中…");
+      const docs = await request("/documents/?skip=0&limit=100");
+      renderDocs(docs);
+      setHint(els.listHint, "");
+    }
+
+    async function searchByKeyword(keyword) {
+      const q = keyword.trim();
+      if (!q) {
+        setHint(els.searchHint, "关键词为空，已加载全部文档");
+        await loadAll();
+        return;
+      }
+      setHint(els.searchHint, "搜索中…");
+      const docs = await request("/documents/search?keyword=" + encodeURIComponent(q));
+      renderDocs(docs);
+      setHint(els.searchHint, `已按「${q}」筛选`, "ok");
+    }
+
+    els.searchForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await searchByKeyword(els.keyword.value);
+      } catch (err) {
+        setHint(els.searchHint, err.message, "error");
+      }
+    });
+
+    els.resetBtn.addEventListener("click", async () => {
+      els.keyword.value = "";
+      try {
+        await loadAll();
+        setHint(els.searchHint, "已显示全部文档");
+      } catch (err) {
+        setHint(els.searchHint, err.message, "error");
+      }
+    });
+
+    els.createForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = els.title.value.trim();
+      const content = els.content.value.trim();
+      if (!title || !content) {
+        setHint(els.createHint, "标题和内容都不能为空", "error");
+        return;
+      }
+
+      els.createBtn.disabled = true;
+      setHint(els.createHint, "提交中…");
+      try {
+        await request("/documents/", {
+          method: "POST",
+          body: JSON.stringify({ title, content }),
+        });
+        els.createForm.reset();
+        setHint(els.createHint, "新增成功", "ok");
+        await loadAll();
+      } catch (err) {
+        setHint(els.createHint, err.message, "error");
+      } finally {
+        els.createBtn.disabled = false;
+      }
+    });
+
+    els.tbody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-id]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (!confirm(`确定删除文档 #${id} 吗？`)) return;
+
+      btn.disabled = true;
+      try {
+        await request("/documents/" + id, { method: "DELETE" });
+        const keyword = els.keyword.value.trim();
+        if (keyword) await searchByKeyword(keyword);
+        else await loadAll();
+        setHint(els.listHint, "已删除", "ok");
+      } catch (err) {
+        btn.disabled = false;
+        setHint(els.listHint, err.message, "error");
+      }
+    });
+
+    loadAll().catch((err) => {
+      setHint(
+        els.listHint,
+        err.message + "。请确认后端已启动：uvicorn app.main:app --reload",
+        "error"
+      );
+    });
+  </script>
+</body>
+</html>
