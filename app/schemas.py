@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
-
+from pydantic import BaseModel
 
 class DocumentBase(BaseModel):
     title: str
@@ -24,3 +24,18 @@ class DocumentResponse(BaseModel):
 
 class VectorSearchRequest(BaseModel):
     query: str
+
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+
+class UserResponse(BaseModel):
+    id: int
+    username: str
+    class Config:
+        from_attributes = True
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
