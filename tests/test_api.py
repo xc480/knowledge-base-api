@@ -32,3 +32,4 @@ def test_read_documents_with_auth():
     # 5. 断言（验证结果）
     assert response.status_code == 200
     assert isinstance(response.json(), list)  # 确保返回的是一个列表
+
