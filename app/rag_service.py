@@ -1,26 +1,9 @@
-"""
-RAG 语义检索服务。
-
-设计要点：
-1. Embedding 走硅基流动 OpenAI 兼容接口，和本地业务解耦，换模型只改 model 名。
-2. 向量自己算好再写入 Chroma，关闭 Chroma 默认 Embedding，避免「入库一套模型、查询另一套」。
-3. 按块（Chunk）入库而不是整篇文档：检索粒度更细，也方便把最相关片段塞进 Prompt。
-4. metadata 带上 doc_id / title / text，便于回溯到原文档，而不只拿到一串向量。
-"""
-
 from __future__ import annotations
-
 import os
 from typing import Any
-
 import chromadb
 from openai import OpenAI
 
-# ---------------------------------------------------------------------------
-# 1. 客户端初始化
-# ---------------------------------------------------------------------------
-# 硅基流动提供 OpenAI 兼容的 /embeddings，所以可以直接用官方 openai SDK，
-# 只需改 base_url。Key 放环境变量，避免写进代码仓库。
 _SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1"
 _EMBEDDING_MODEL = "BAAI/bge-m3"
 
@@ -30,12 +13,6 @@ _openai_client = OpenAI(
     base_url=_SILICONFLOW_BASE_URL,
 )
 
-# ---------------------------------------------------------------------------
-# 2. ChromaDB 初始化
-# ---------------------------------------------------------------------------
-# PersistentClient：向量落盘到 ./chroma_db，重启服务后索引还在，不用每次重算。
-# embedding_function=None：告诉 Chroma「不要用内置 MiniLM」，我们每次传入现成向量。
-# cosine：bge 系列向量用余弦相似度更合适（关注方向而不是绝对长度）。
 _chroma_client = chromadb.PersistentClient(path="./chroma_db")
 _collection = _chroma_client.get_or_create_collection(
     name="knowledge_base",
@@ -64,11 +41,6 @@ def get_embedding(text: str) -> list[float]:
 
 
 def _split_into_chunks(content: str, chunk_size: int = 500) -> list[str]:
-    """按约 500 字切分。
-
-    硬切会把一句话劈成两半，语义破碎。这里在窗口末尾向前找标点/换行，
-    尽量在句界断开；找不到标点时才退回固定长度，保证实现仍然简单。
-    """
     text = (content or "").strip()
     if not text:
         return []
