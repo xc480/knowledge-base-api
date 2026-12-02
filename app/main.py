@@ -2,15 +2,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
-# 1. 确保导入了 users 路由
 from app.routers import documents, knowledge, users
 
-# 2. 导入数据库引擎和模型，用于自动建表
+# 导入数据库引擎和模型，用于自动建表
 from app.database import engine, Base
 from app import models  # noqa: F401 让 User 和 Document 注册到 Base.metadata
 
-# 3. 自动在数据库中创建表（解开注释，这行会在启动时检查并建表）
+# 自动在数据库中创建表
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -28,7 +26,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 4. 挂载所有路由（这里只保留一份，去掉了你之前的重复挂载）
+#  挂载所有路由
 app.include_router(users.router)
 app.include_router(documents.router)
 app.include_router(knowledge.router)
