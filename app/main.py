@@ -15,7 +15,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="知识库管理 API",
-    description="用于面试展示的 FastAPI 项目",
+    description="FastAPI 项目",
     version="1.0.0",
 )
 

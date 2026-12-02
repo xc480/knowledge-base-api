@@ -1,84 +1,171 @@
-# 知识库管理 API
+# AI Knowledge Base 企业级智能知识库系统
 
-基于 **FastAPI + SQLAlchemy + MySQL** 的文档管理后端。提供知识库文档的增删改查；在 `app/main.py` 中配置 CORS 与全局异常处理，方便前端联调和面试展示。
+基于 **Python + FastAPI + MySQL + ChromaDB + RAG** 构建的智能知识库系统，实现用户认证、文档管理、向量检索和智能问答等功能。
 
----
+项目采用前后端分离的基本架构，后端使用 FastAPI 提供 RESTful API，通过 SQLAlchemy 操作 MySQL，使用 ChromaDB 存储和检索文本向量，并通过 SiliconFlow 提供 Embedding 和大语言模型 API 能力。
 
-## 目录
+## 一、项目功能
 
-- [功能概览](#功能概览)
-- [技术栈](#技术栈)
-- [项目结构](#项目结构)
-- [环境要求](#环境要求)
-- [安装依赖](#安装依赖)
-- [数据库配置](#数据库配置)
-- [启动服务](#启动服务)
-- [访问 API 文档](#访问-api-文档)
-- [接口说明](#接口说明)
-- [全局异常处理](#全局异常处理)
-- [跨域说明](#跨域说明)
+### 1. 用户认证与权限管理
 
----
+- 用户注册与登录。
+- 基于 JWT 的身份认证。
+- 通过 Token 识别当前登录用户。
+- 基于 `owner_id` 实现用户文档数据隔离。
+- 接口通过认证依赖获取当前用户信息。
 
-## 功能概览
+### 2. 知识库文档管理
 
-- 文档 CRUD：新增、分页列表、按 ID 查询、更新、删除
-- Pydantic Schema 校验请求/响应，自动生成 OpenAPI
-- 全局异常处理：未捕获异常统一返回 HTTP 500 JSON
-- CORS：开发环境允许前端跨域访问
-- Swagger UI / ReDoc 开箱即用
+- 文档新增、查询、更新、删除。
+- 文档列表分页查询。
+- 按标题和正文进行关键词模糊搜索。
+- 文档归属用户管理。
+- 使用 Pydantic Schema 校验请求数据和响应数据。
 
----
+### 3. RAG 智能问答
 
-## 技术栈
+- 文档文本向量化。
+- 使用 BGE-M3 Embedding 模型生成文本向量。
+- 使用 ChromaDB 保存和检索向量数据。
+- 根据用户问题检索相关知识内容。
+- 将检索结果作为上下文提供给 Qwen2.5。
+- 通过 SiliconFlow API 获取模型生成的回答。
 
-| 类别 | 选型 | 说明 |
-|------|------|------|
-| Web 框架 | FastAPI | 异步 ASGI、自动文档 |
-| ASGI 服务器 | Uvicorn | 开发用 `--reload` 热重载 |
-| ORM | SQLAlchemy 2.x | `Mapped` 声明式模型 |
-| 数据校验 | Pydantic v2 | `DocumentCreate` / `DocumentResponse` |
-| 数据库 | MySQL | 库名 `knowledge_db` |
-| 驱动 | PyMySQL | `mysql+pymysql://...` |
-| 跨域 | CORSMiddleware | 开发期 `allow_origins=["*"]` |
+### 4. 后端工程能力
 
----
+- FastAPI 路由模块化管理。
+- SQLAlchemy ORM 数据库操作。
+- JWT 身份认证与依赖注入。
+- 统一异常处理。
+- CORS 跨域配置。
+- pytest 接口测试。
+- 前端 HTML / CSS / JavaScript 基础联调。
 
-## 项目结构
+## 二、技术栈
+
+| 技术 | 用途 |
+|---|---|
+| Python | 后端开发语言 |
+| FastAPI | Web API 框架 |
+| Uvicorn | ASGI 服务运行 |
+| SQLAlchemy 2.x | ORM 数据库操作 |
+| MySQL | 用户及文档业务数据存储 |
+| PyMySQL | MySQL 数据库驱动 |
+| Pydantic v2 | 请求参数与响应数据校验 |
+| JWT | 用户身份认证 |
+| Passlib / bcrypt | 密码哈希处理 |
+| ChromaDB | 向量数据库 |
+| BGE-M3 | 文本 Embedding 向量模型 |
+| Qwen2.5 | 大语言模型 |
+| SiliconFlow | Embedding 与 LLM API 服务 |
+| pytest | 接口测试 |
+| HTML / CSS / JavaScript | 基础前端页面 |
+
+## 三、项目结构
 
 ```text
 knowledge-base-api/
+│
+├── app/
+│   ├── routers/
+│   │   ├── documents.py       # 文档管理接口
+│   │   ├── knowledge.py       # 知识库问答接口
+│   │   └── users.py           # 用户注册与登录接口
+│   │
+│   ├── auth.py                # JWT 身份认证与用户依赖
+│   ├── database.py            # MySQL 连接、Engine、Session
+│   ├── main.py                # FastAPI 应用入口
+│   ├── models.py              # SQLAlchemy 数据模型
+│   ├── schemas.py             # Pydantic 数据结构
+│   └── rag_service.py         # RAG 检索与生成服务
+│
+├── chroma_db/
+│   └── ...                    # ChromaDB 本地持久化数据
+│
+├── tests/
+│   └── test_api.py            # API 接口测试
+│
+├── index.html                 # 基础前端页面
+├── requirements.txt           # Python 依赖
 ├── README.md
-└── app/
-    ├── main.py              # 入口：创建 app → CORS → 异常处理 → 路由
-    ├── database.py          # 连接串、engine、Session、get_db
-    ├── models.py            # SQLAlchemy 模型 Document
-    ├── schemas.py           # Pydantic 入参 / 出参
-    └── routers/
-        └── documents.py     # /documents 增删改查
+└── .gitignore
 ```
 
-`app/main.py` 初始化顺序（必须只创建一个 `app`）：
+## 四、核心业务流程
 
-1. `app = FastAPI(...)`
-2. `app.add_middleware(CORSMiddleware, ...)`
-3. `@app.exception_handler(Exception)`
-4. `app.include_router(documents.router)` 以及根路径 `GET /`
+### 1. 用户认证流程
 
-如果先加中间件再重新 `app = FastAPI()`，中间件会丢在被覆盖的旧实例上。当前文件已是单实例写法。
+1. 用户通过注册接口创建账号。
+2. 用户通过登录接口提交账号信息。
+3. 后端校验用户身份。
+4. 验证成功后生成 JWT Token。
+5. 前端后续请求携带 Token。
+6. 后端通过认证依赖解析 Token，获取当前用户。
 
----
+### 2. 文档管理流程
 
-## 环境要求
+1. 前端提交文档标题和正文。
+2. FastAPI 接收请求。
+3. Pydantic Schema 校验请求数据。
+4. 认证依赖获取当前用户。
+5. SQLAlchemy 创建文档对象。
+6. 通过 `owner_id` 绑定文档所属用户。
+7. Session 提交事务，将数据保存到 MySQL。
+8. 查询、修改和删除操作均进行用户归属校验。
 
-- Python **3.10+**
-- 本机已安装并启动 **MySQL**（默认端口 `3306`）
+### 3. RAG 智能问答流程
 
----
+```text
+用户上传或管理知识文档
+          |
+          v
+     文本处理
+          |
+          v
+   BGE-M3 向量化
+          |
+          v
+   ChromaDB 向量存储
+          |
+          v
+用户提交自然语言问题
+          |
+          v
+    问题向量化
+          |
+          v
+   ChromaDB 相似检索
+          |
+          v
+   获取相关知识内容
+          |
+          v
+构建 Prompt / 上下文
+          |
+          v
+ SiliconFlow 调用 Qwen2.5
+          |
+          v
+      返回回答
+```
 
-## 安装依赖
+## 五、环境要求
 
-在项目根目录：
+- Python 3.10+
+- MySQL 8.x（项目使用 MySQL，具体版本以本地环境为准）
+- 可用的 SiliconFlow API Key
+- Windows、macOS 或 Linux
+
+## 六、安装与运行
+
+### 1. 克隆项目
+
+```bash
+git clone <你的GitHub仓库地址>
+cd knowledge-base-api
+```
+
+### 2. 创建虚拟环境
 
 ```bash
 python -m venv .venv
@@ -96,199 +183,193 @@ macOS / Linux：
 source .venv/bin/activate
 ```
 
+### 3. 安装依赖
+
 ```bash
-pip install fastapi uvicorn sqlalchemy pymysql pydantic
+pip install -r requirements.txt
 ```
 
----
+### 4. 配置 MySQL
 
-## 数据库配置
+创建业务数据库：
 
-连接串在 `app/database.py` 的 `SQLALCHEMY_DATABASE_URL`：
+```sql
+CREATE DATABASE knowledge_db
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+```
+
+在 `app/database.py` 中配置数据库连接信息，或根据后续配置改造使用环境变量。
+
+数据库连接地址格式：
 
 ```text
 mysql+pymysql://用户名:密码@主机:端口/数据库名?charset=utf8mb4
 ```
 
-当前代码默认：
+注意：不要将真实数据库密码提交到公开 GitHub 仓库。
 
-| 项 | 值 |
-|----|----|
-| 主机 / 端口 | `localhost:3306` |
-| 数据库名 | `knowledge_db` |
-| 字符集 | `utf8mb4` |
-| 连接探测 | `pool_pre_ping=True` |
+### 5. 配置 SiliconFlow
 
-请改成你本机的 MySQL 账号密码，不要把真实密码提交到公开仓库。
+项目使用 SiliconFlow 提供模型 API 服务。
 
-### 1. 创建数据库
+需要根据 `rag_service.py` 中的实际配置提供：
 
-```sql
-CREATE DATABASE knowledge_db
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-```
+- SiliconFlow API Key
+- BGE-M3 Embedding 模型配置
+- Qwen2.5 模型配置
 
-### 2. 数据表 `documents`
+建议将 API Key 放入环境变量或本地 `.env` 文件，并将 `.env` 加入 `.gitignore`。
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `id` | INT，主键，自增 | 文档 ID |
-| `title` | VARCHAR(255)，非空 | 标题 |
-| `content` | TEXT，非空 | 正文 |
-| `status` | VARCHAR(50)，默认 `pending` | 状态 |
-| `created_at` | DATETIME | 创建时间 |
-| `updated_at` | DATETIME | 更新时间 |
+### 6. 启动服务
 
-尚未建表时，可在 `app/main.py` 中解开 `Base.metadata.create_all(bind=engine)` 相关注释，并确保导入 `models`（否则 metadata 是空的）。
-
-### 3. Session 注入
-
-接口通过 `Depends(get_db)` 取会话：请求开始打开，结束关闭。
-
----
-
-## 启动服务
-
-在项目**根目录**执行：
+在项目根目录执行：
 
 ```bash
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-- `app.main:app`：模块 `app/main.py` 里的 `app` 对象
-- `--reload`：改代码自动重启（仅开发）
-- 服务地址：`http://127.0.0.1:8000/`
+服务启动后：
 
-```json
-{"message": "Hello Knowledge Base API"}
-```
+- API 根路径：`http://127.0.0.1:8000/`
+- Swagger UI：`http://127.0.0.1:8000/docs`
+- ReDoc：`http://127.0.0.1:8000/redoc`
+- OpenAPI JSON：`http://127.0.0.1:8000/openapi.json`
 
----
+## 七、接口说明
 
-## 访问 API 文档
+项目采用 APIRouter 对接口进行模块化管理。
 
-| 文档 | 地址 | 用途 |
-|------|------|------|
-| **Swagger UI** | [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) | 在线调试 |
-| **ReDoc** | [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc) | 阅读型说明 |
-| OpenAPI JSON | [http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json) | 给前端 / 代码生成 |
+| 模块 | 路由文件 | 主要职责 |
+|---|---|---|
+| 用户管理 | `users.py` | 用户注册、登录 |
+| 文档管理 | `documents.py` | 文档 CRUD、分页、关键词搜索 |
+| 知识库问答 | `knowledge.py` | 知识库问答相关接口 |
 
-Swagger 里展开 **文档管理** 即可调用 `/documents`。
+### 文档管理接口
 
----
+路由前缀：`/documents`
 
-## 接口说明
+| 请求方式 | 接口路径 | 功能 |
+|---|---|---|
+| POST | `/documents/` | 新增文档 |
+| GET | `/documents/` | 分页查询文档 |
+| GET | `/documents/search` | 关键词搜索 |
+| GET | `/documents/{doc_id}` | 查询指定文档 |
+| PUT | `/documents/{doc_id}` | 更新文档 |
+| DELETE | `/documents/{doc_id}` | 删除文档 |
 
-前缀：`/documents`  
-Tag：`文档管理`
-
-### `GET /`
-
-健康检查。
-
-### `POST /documents/`
-
-新增，成功 **201**。
-
-请求体（`DocumentCreate`）：
+文档新增请求示例：
 
 ```json
 {
-  "title": "面试笔记",
-  "content": "FastAPI 全局异常处理与 CORS"
+  "title": "FastAPI 学习笔记",
+  "content": "FastAPI 是一个现代化的 Python Web 框架。"
 }
 ```
 
-响应体（`DocumentResponse`）：
+分页查询示例：
 
-```json
-{
-  "id": 1,
-  "title": "面试笔记",
-  "content": "FastAPI 全局异常处理与 CORS",
-  "status": "pending",
-  "created_at": "2026-11-29T12:00:00"
-}
+```text
+GET /documents/?skip=0&limit=10
 ```
 
-`id`、`status`、`created_at` 由服务端生成。
+文档搜索示例：
 
-### `GET /documents/`
-
-| Query | 默认 | 说明 |
-|-------|------|------|
-| `skip` | `0` | 跳过条数 |
-| `limit` | `10` | 返回条数 |
-
-示例：`GET /documents/?skip=0&limit=10`
-
-### `GET /documents/{doc_id}`
-
-不存在时 **404**：
-
-```json
-{"detail": "文档不存在"}
+```text
+GET /documents/search?keyword=FastAPI
 ```
 
-### `PUT /documents/{doc_id}`
+新增文档成功返回 HTTP 201；删除成功返回 HTTP 204；不存在或无权访问的文档返回 HTTP 404。
 
-整单更新 `title`、`content`。不存在 **404**。
+用户管理和知识库问答接口的具体请求方式、路径及参数，以当前代码和 Swagger `/docs` 展示为准。
 
-### `DELETE /documents/{doc_id}`
+## 八、数据库与向量存储
 
-成功 **204**（无响应体）。不存在 **404**。
+### MySQL
 
----
+MySQL 用于保存系统的业务数据，例如：
 
-## 全局异常处理
+- 用户账号信息。
+- 文档标题与正文。
+- 文档所属用户。
+- 其他由 SQLAlchemy 模型定义的业务字段。
 
-`app/main.py` 中 `@app.exception_handler(Exception)`：
+SQLAlchemy 通过 Engine、Session 和 ORM 模型完成数据库操作。
 
-| 异常类型 | HTTP 状态码 | 响应 |
-|----------|-------------|------|
-| 业务 `HTTPException`（如文档不存在） | 原状态码（如 404） | `{"detail": "..."}` |
-| 其它未捕获异常 | **500** | `{"code": 500, "message": "服务器内部错误"}` |
+### ChromaDB
 
-```json
-{"code": 500, "message": "服务器内部错误"}
+ChromaDB 用于保存文本向量及相关检索数据。
+
+项目通过本地 `chroma_db/` 目录持久化向量数据库数据。
+
+注意：`chroma_db/` 是项目运行数据目录，不是普通缓存目录。删除它可能导致已经保存的向量数据丢失。
+
+## 九、测试
+
+项目使用 pytest 进行 API 测试。
+
+运行测试：
+
+```bash
+pytest -v
 ```
 
-`HTTPException` 必须单独返回，否则 404 会被误改成 500。响应里不带堆栈，避免泄露内部信息。
+测试范围以 `tests/test_api.py` 中实际编写的用例为准。
 
----
+## 十、后端工程设计
 
-## 跨域说明
+### 1. 分层与模块化
 
-当前开发配置：
+- `main.py`：应用入口、中间件、异常处理、路由注册。
+- `routers/`：接收 HTTP 请求并组织业务接口。
+- `models.py`：定义数据库模型。
+- `schemas.py`：定义请求与响应数据结构。
+- `database.py`：管理数据库连接和 Session。
+- `auth.py`：处理身份认证。
+- `rag_service.py`：封装 RAG 相关业务逻辑。
+
+### 2. 依赖注入
+
+通过 FastAPI `Depends` 注入数据库 Session 和当前登录用户。
 
 ```python
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+db: Session = Depends(get_db)
+
+current_user: models.User = Depends(get_current_user)
 ```
 
-浏览器 CORS 规则：**`allow_origins=["*"]` 不能与 `allow_credentials=True` 同时使用**。前端用 `fetch`/`axios` 且不带 Cookie 时，保持现在这样即可。
+### 3. 用户数据隔离
 
-若登录态走 Cookie，应写成明确域名，例如：
+文档查询、修改、删除等操作使用当前用户 ID 限制数据范围，避免不同用户访问彼此的私有文档。
 
-```python
-allow_origins=["http://localhost:5173"]
-allow_credentials=True
-```
+### 4. 异常处理与跨域
 
-生产环境不要使用 `*`，改为实际前端域名。
+在 `main.py` 中配置 CORS 中间件和全局异常处理，方便前后端联调。
 
----
+开发环境配置不等于生产环境安全配置。正式部署时应限制允许访问的前端域名，并妥善管理密钥。
 
-## 快速自检
+## 十一、安全注意事项
 
-1. MySQL 已启动，已创建 `knowledge_db`
-2. `app/database.py` 账号密码正确
-3. 根目录执行 `uvicorn app.main:app --reload`
-4. 打开 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-5. Swagger 中先 `POST /documents/`，再 `GET /documents/`
+- 不要将 MySQL 真实密码提交到公开仓库。
+- 不要将 SiliconFlow API Key 提交到公开仓库。
+- 不要上传 `.env` 文件。
+- 不要将用户密码以明文形式保存。
+- JWT Secret 应使用安全的环境变量配置。
+- 正式部署时应限制 CORS 来源。
+- 生产环境应配置数据库备份及必要的访问控制。
+
+## 十二、项目说明
+
+本项目是个人学习与实践项目，主要用于理解和实践：
+
+- FastAPI 后端接口开发。
+- SQLAlchemy ORM 与 MySQL 数据交互。
+- JWT 身份认证与依赖注入。
+- 用户数据权限隔离。
+- ChromaDB 向量存储与检索。
+- Embedding 与大语言模型 API 调用。
+- RAG 检索增强生成基本流程。
+- pytest 接口测试与前后端联调。
+
+项目持续完善中。
