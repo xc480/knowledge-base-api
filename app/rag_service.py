@@ -132,7 +132,6 @@ def index_document(doc_id: int, title: str, content: str) -> int:
         ids.append(f"{doc_id}_{i}")
         embeddings.append(vector)
         documents.append(chunk)
-        # documents 给检索展示；metadata 再存一份 text，方便按字段拼 Prompt / 回表
         metadatas.append(
             {
                 "doc_id": int(doc_id),
@@ -186,14 +185,3 @@ def search_similar(query: str, top_k: int = 3) -> list[dict[str, Any]]:
     return hits
 
 
- #为什么这样设计
-#硅基流动 + OpenAI SDK：接口兼容 OpenAI，只改 base_url，Key 用 SILICONFLOW_API_KEY，不写进代码。
-#自己算向量再写入 Chroma：embedding_function=None，检索和入库都用 BAAI/bge-m3，避免和 Chroma 默认 MiniLM 混用。
-#按约 500 字切块：检索粒度是片段而不是整篇；切分时尽量在句号、问号、换行处断开。
-#metadata 带 doc_id / title / text：命中后能回到 MySQL 原文档；同一 doc_id 会先删旧向量再写入，避免更新后出现重复块。
-#PersistentClient(path="./chroma_db")：索引落在本地目录，重启不用重算。
-#核心函数
-
-#get_embedding(text) → list[float]
-#index_document(doc_id, title, content) → 切分、向量化、入库
-#search_similar(query, top_k=3) → [{text, doc_id, title, distance}, ...]（cosine 下 distance 越小越相似）
