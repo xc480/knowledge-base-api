@@ -20,7 +20,7 @@ from openai import OpenAI
 # 1. 客户端初始化
 # ---------------------------------------------------------------------------
 # 硅基流动提供 OpenAI 兼容的 /embeddings，所以可以直接用官方 openai SDK，
-# 只需改 base_url。Key 放环境变量，避免写进代码仓库。
+
 _SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1"
 _EMBEDDING_MODEL = "BAAI/bge-m3"
 
@@ -84,7 +84,7 @@ def _split_into_chunks(content: str, chunk_size: int = 500) -> list[str]:
         if end < n:
             window = text[start:end]
             cut = -1
-            search_from = max(0, len(window) - lookback)
+            search_from = max(0, len(window) - lookback) #防止最后len(window)<80
             for i in range(len(window) - 1, search_from - 1, -1):
                 if window[i] in separators:
                     cut = i + 1

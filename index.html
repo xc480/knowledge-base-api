@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title> AI 知识库系统</title>
+    <title>企业级 AI 知识库系统</title>
     <style>
         :root { --primary: #4F46E5; --primary-hover: #4338CA; --bg: #F3F4F6; --panel-bg: #FFFFFF; --text-main: #1F2937; --text-muted: #6B7280; --border: #E5E7EB; --danger: #EF4444; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -26,6 +26,11 @@
         .btn-primary:hover { background: var(--primary-hover); }
         .btn-sm { padding: 4px 8px; font-size: 12px; }
         .btn-danger { background: #FEE2E2; color: var(--danger); }
+        .btn-upload { background: #E0E7FF; color: #4338CA; width: 100%; margin-top: 5px; }
+
+        /* 新增：文件上传输入框样式 */
+        .file-upload-wrapper { border: 1px dashed var(--border); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 12px; }
+
         .doc-list { margin-top: 20px; }
         .doc-item { padding: 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: #fff; }
         .doc-item h3 { font-size: 15px; margin-bottom: 4px; }
@@ -76,12 +81,20 @@
         <div class="left-panel">
             <div class="panel-header">📚 文档知识库管理</div>
             <div class="panel-content">
+                <!-- 新增：文件上传区域 -->
+                <div class="file-upload-wrapper">
+                    <label style="font-size: 13px; color: #4B5563; display: block; margin-bottom: 8px;">📄 支持一键上传 PDF / Word 解析</label>
+                    <input type="file" id="fileInput" accept=".pdf,.docx,.doc" style="border: none; padding: 0;">
+                    <button class="btn btn-upload" onclick="uploadFile()">上传并解析文件</button>
+                </div>
+                <hr style="border: 0; border-top: 1px dashed var(--border); margin: 15px 0;">
+
                 <div class="form-group">
-                    <label>文档标题</label>
+                    <label>文档标题（手动录入）</label>
                     <input type="text" id="docTitle" placeholder="例如：RAG技术原理">
                 </div>
                 <div class="form-group">
-                    <label>文档内容</label>
+                    <label>文档内容（手动录入）</label>
                     <textarea id="docContent" placeholder="在此粘贴长文本内容..."></textarea>
                 </div>
                 <button class="btn btn-primary" onclick="addDocument()">保存并建立索引</button>
@@ -104,6 +117,7 @@
     </div>
 
     <script>
+        // 注意：你的后端跑在 8001 端口
         const API_BASE = "http://127.0.0.1:8001";
         let TOKEN = localStorage.getItem("access_token") || "";
 
@@ -147,7 +161,7 @@
             location.reload();
         }
 
-        // 获取文档
+        // 获取文档列表
         async function fetchDocuments() {
             try {
                 const res = await fetch(`${API_BASE}/documents/`, {
@@ -176,7 +190,46 @@
             } catch (e) { console.error(e); }
         }
 
-        // 新增文档
+        // 新增：文件上传逻辑
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            if (!fileInput.files.length) {
+                return alert("请先选择一个 PDF 或 Word 文件！");
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            // UI 提示正在上传
+            const btn = event.target;
+            const originalText = btn.innerText;
+            btn.innerText = "解析中...";
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_BASE}/documents/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${TOKEN}` },
+                    body: formData // 注意：带文件的 POST 请求，不要手动设置 Content-Type，浏览器会自动处理
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    alert(`文件【${data.title}】解析成功！`);
+                    fileInput.value = ""; // 清空选中文件
+                    fetchDocuments(); // 刷新左侧列表
+                } else {
+                    alert("上传失败：" + (data.detail || "未知错误"));
+                }
+            } catch (e) {
+                alert("网络异常，上传失败");
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // 手动新增文档
         async function addDocument() {
             const title = document.getElementById('docTitle').value;
             const content = document.getElementById('docContent').value;
@@ -228,7 +281,6 @@
             if (e.key === 'Enter') askQuestion();
         }
 
-        // 问答
         async function askQuestion() {
             const input = document.getElementById('chatInput');
             const question = input.value.trim();
