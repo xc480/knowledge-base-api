@@ -1,18 +1,6 @@
-"""
-RAG 语义检索服务。
-
-设计要点：
-1. Embedding 走硅基流动 OpenAI 兼容接口，和本地业务解耦，换模型只改 model 名。
-2. 向量自己算好再写入 Chroma，关闭 Chroma 默认 Embedding，避免「入库一套模型、查询另一套」。
-3. 按块（Chunk）入库而不是整篇文档：检索粒度更细，也方便把最相关片段塞进 Prompt。
-4. metadata 带上 doc_id / title / text，便于回溯到原文档，而不只拿到一串向量。
-"""
-
 from __future__ import annotations
-
 import os
 from typing import Any
-
 import chromadb
 from openai import OpenAI
 
@@ -30,12 +18,6 @@ _openai_client = OpenAI(
     base_url=_SILICONFLOW_BASE_URL,
 )
 
-# ---------------------------------------------------------------------------
-# 2. ChromaDB 初始化
-# ---------------------------------------------------------------------------
-# PersistentClient：向量落盘到 ./chroma_db，重启服务后索引还在，不用每次重算。
-# embedding_function=None：告诉 Chroma「不要用内置 MiniLM」，我们每次传入现成向量。
-# cosine：bge 系列向量用余弦相似度更合适（关注方向而不是绝对长度）。
 _chroma_client = chromadb.PersistentClient(path="./chroma_db")
 _collection = _chroma_client.get_or_create_collection(
     name="knowledge_base",
@@ -64,11 +46,6 @@ def get_embedding(text: str) -> list[float]:
 
 
 def _split_into_chunks(content: str, chunk_size: int = 500) -> list[str]:
-    """按约 500 字切分。
-
-    硬切会把一句话劈成两半，语义破碎。这里在窗口末尾向前找标点/换行，
-    尽量在句界断开；找不到标点时才退回固定长度，保证实现仍然简单。
-    """
     text = (content or "").strip()
     if not text:
         return []
@@ -132,7 +109,6 @@ def index_document(doc_id: int, title: str, content: str) -> int:
         ids.append(f"{doc_id}_{i}")
         embeddings.append(vector)
         documents.append(chunk)
-        # documents 给检索展示；metadata 再存一份 text，方便按字段拼 Prompt / 回表
         metadatas.append(
             {
                 "doc_id": int(doc_id),
@@ -186,14 +162,3 @@ def search_similar(query: str, top_k: int = 3) -> list[dict[str, Any]]:
     return hits
 
 
- #为什么这样设计
-#硅基流动 + OpenAI SDK：接口兼容 OpenAI，只改 base_url，Key 用 SILICONFLOW_API_KEY，不写进代码。
-#自己算向量再写入 Chroma：embedding_function=None，检索和入库都用 BAAI/bge-m3，避免和 Chroma 默认 MiniLM 混用。
-#按约 500 字切块：检索粒度是片段而不是整篇；切分时尽量在句号、问号、换行处断开。
-#metadata 带 doc_id / title / text：命中后能回到 MySQL 原文档；同一 doc_id 会先删旧向量再写入，避免更新后出现重复块。
-#PersistentClient(path="./chroma_db")：索引落在本地目录，重启不用重算。
-#核心函数
-
-#get_embedding(text) → list[float]
-#index_document(doc_id, title, content) → 切分、向量化、入库
-#search_similar(query, top_k=3) → [{text, doc_id, title, distance}, ...]（cosine 下 distance 越小越相似）
